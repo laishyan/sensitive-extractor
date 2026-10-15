@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sensitive-extractor"
+version = "0.4.0"
+description = "On-prem հայերեն կոնֆիդենցիալ ինֆորմացիայի արդյունահանում (stanza NER + POS/lemma + rules)"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["stanza>=1.15.0"]
+
+[project.scripts]
+sensitive-extractor = "sensitive_extractor.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.5"]
+
+[tool.setuptools]
+packages = ["sensitive_extractor"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]
