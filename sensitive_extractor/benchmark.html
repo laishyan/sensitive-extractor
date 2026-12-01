@@ -1,0 +1,751 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NER Lab · Benchmark and human review</title>
+    <style>
+      :root {
+        --blue: #3156d3;
+        --ink: #17243a;
+        --muted: #61718a;
+        --line: #d5deeb;
+        --paper: #fff;
+        --bg: #f3f6fb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          16px/1.55 "Segoe UI",
+          Arial,
+          sans-serif;
+        color: var(--ink);
+        background: var(--bg);
+      }
+      header {
+        padding: 18px 4vw;
+        background: #14233f;
+        color: white;
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      header a {
+        color: #dfebff;
+      }
+      main {
+        max-width: 1500px;
+        margin: auto;
+        padding: 28px 4vw 60px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 30px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 0 0 12px;
+      }
+      h3 {
+        font-size: 16px;
+      }
+      p {
+        margin: 8px 0;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .card {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 20px;
+        margin: 18px 0;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .bar label {
+        font-size: 14px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+        margin: 20px 0;
+      }
+      .metric {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: white;
+        padding: 14px;
+      }
+      .metric strong {
+        display: block;
+        font-size: 25px;
+        color: #2446a1;
+      }
+      .metric span {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      button,
+      select,
+      input,
+      textarea {
+        font: inherit;
+      }
+      button,
+      select,
+      input {
+        padding: 9px 12px;
+        border: 1px solid #c8d3e2;
+        border-radius: 6px;
+        background: white;
+        color: var(--ink);
+      }
+      button {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      button.primary {
+        background: var(--blue);
+        color: white;
+        border-color: var(--blue);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      select {
+        max-width: 100%;
+      }
+      textarea {
+        width: 100%;
+        border: 1px solid #c8d3e2;
+        border-radius: 7px;
+        padding: 12px;
+        resize: vertical;
+        line-height: 1.7;
+        color: var(--ink);
+        background: #fcfdff;
+      }
+      textarea:focus {
+        outline: 3px solid #3156d322;
+      }
+      .source {
+        min-height: 180px;
+      }
+      .json {
+        min-height: 240px;
+        font-family: Consolas, monospace;
+        font-size: 14px;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+      }
+      .status {
+        min-height: 26px;
+        color: var(--muted);
+        margin-top: 10px;
+        white-space: pre-wrap;
+      }
+      .error {
+        color: #a32b42;
+      }
+      .note {
+        background: #edf2ff;
+        border-left: 3px solid var(--blue);
+        padding: 12px 15px;
+        font-size: 14px;
+      }
+      .source-link {
+        overflow-wrap: anywhere;
+        font-size: 14px;
+      }
+      label.block {
+        display: block;
+        font-weight: 600;
+        margin: 12px 0 6px;
+      }
+      #document-select {
+        width: 100%;
+      }
+      .review-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 14px;
+      }
+      .review-actions label {
+        font-size: 14px;
+      }
+      .exports a {
+        display: inline-block;
+        margin: 8px 18px 0 0;
+        color: var(--blue);
+      }
+      details {
+        margin: 12px 0;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--blue);
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font:
+          13px/1.5 Consolas,
+          monospace;
+        background: #f2f5fa;
+        padding: 12px;
+        max-height: 330px;
+        overflow: auto;
+      }
+      .hidden {
+        display: none;
+      }
+      a {
+        color: var(--blue);
+      }
+      @media (max-width: 850px) {
+        .columns {
+          grid-template-columns: 1fr;
+        }
+        .metrics {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        main {
+          padding: 20px 14px;
+        }
+        .card {
+          padding: 15px;
+        }
+        h1 {
+          font-size: 26px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong>NER / Lab · Benchmark</strong
+      ><a href="/">Single-text comparison</a>
+    </header>
+    <main>
+      <h1>Benchmark and human review</h1>
+      <p class="muted">
+        A fixed corpus, versioned model answers, and your own gold annotations.
+      </p>
+      <section class="card">
+        <div class="bar">
+          <label for="experiment">Experiment</label
+          ><select id="experiment"></select
+          ><button id="refresh">Refresh</button
+          ><button id="export">Build exports &amp; report</button>
+        </div>
+        <p id="config" class="muted"></p>
+        <div class="exports" id="exports"></div>
+        <div id="status" class="status" role="status" aria-live="polite">
+          Loading benchmark…
+        </div>
+      </section>
+      <div id="metrics" class="metrics"></div>
+      <div class="note">
+        Accuracy metrics use only annotations you explicitly mark as reviewed.
+        Drafts are excluded. Review at least 30 texts, including matched
+        entities and disagreement cases. The queue prioritizes exact agreements
+        when available and otherwise includes texts containing matched entities.
+      </div>
+      <section class="card">
+        <h2>Your review queue</h2>
+        <div class="bar">
+          <label
+            ><input id="queue-only" type="checkbox" checked /> Show the selected
+            30 review texts</label
+          ><button id="next">Next unreviewed text</button>
+        </div>
+        <label class="block" for="document-select">Text</label
+        ><select id="document-select"></select>
+        <p id="source-meta" class="source-link"></p>
+        <label class="block" for="source"
+          >Original text · select a substring to annotate it</label
+        ><textarea
+          id="source"
+          class="source"
+          readonly
+          spellcheck="false"
+        ></textarea>
+        <div class="bar">
+          <label for="label">Entity label</label
+          ><select id="label"></select
+          ><button id="add-selection">
+            Add selected text to gold annotations
+          </button>
+        </div>
+        <div class="columns">
+          <section>
+            <h3>Your NER answer</h3>
+            <pre id="ner">Select a text.</pre>
+            <button id="ner-draft">Use NER entities as a review draft</button>
+          </section>
+          <section>
+            <h3>OpenAI answer</h3>
+            <pre id="gpt">Select a text.</pre>
+            <button id="gpt-draft">
+              Use OpenAI entities as a review draft
+            </button>
+          </section>
+        </div>
+        <details>
+          <summary>Show automatic differences</summary>
+          <pre id="differences"></pre>
+        </details>
+        <label class="block" for="gold"
+          >Gold entities · edit or add entities, and remove incorrect
+          predictions</label
+        ><textarea id="gold" class="json" spellcheck="false">[]</textarea>
+        <p class="muted">
+          Each entry needs start, end, text and label. Offsets count Unicode
+          characters. An empty list is valid when you have checked that the text
+          contains no relevant entities.
+        </p>
+        <label class="block" for="reviewer">Reviewed by</label
+        ><input
+          id="reviewer"
+          autocomplete="name"
+          placeholder="Your name"
+        /><label class="block" for="notes">Errors and observations</label
+        ><textarea
+          id="notes"
+          rows="3"
+          placeholder="Explain which model was wrong and why, or record unresolved questions."
+        ></textarea>
+        <div class="review-actions">
+          <label
+            ><input id="complete" type="checkbox" /> I checked the whole text
+            and these are my reviewed gold labels</label
+          ><button id="save" class="primary">Save review</button
+          ><button id="reload-document">Reload saved review</button>
+        </div>
+        <div
+          id="review-status"
+          class="status"
+          role="status"
+          aria-live="polite"
+        ></div>
+      </section>
+      <details class="card">
+        <summary>Run or resume a benchmark</summary>
+        <p>
+          New experiments reuse the database corpus and save the exact prompt,
+          GPT snapshot, NER fingerprints and text IDs. Existing results remain
+          available for comparisons between model versions.
+        </p>
+        <label
+          ><input id="authorize" type="checkbox" /> Send the corpus to OpenAI
+          for a new benchmark or retry failed API calls</label
+        >
+        <div class="bar">
+          <button id="start">Start a new experiment</button
+          ><button id="retry">Resume / retry failed texts</button>
+        </div>
+      </details>
+      <details class="card">
+        <summary>Command-line exports and review import</summary>
+        <pre>
+python scripts/benchmark.py prepare
+python scripts/benchmark.py run --key-prompt
+python scripts/benchmark.py export EXPERIMENT_ID
+python scripts/benchmark.py import-reviews EXPERIMENT_ID reviewed.json</pre
+        >
+        <p>
+          CSV/JSON review templates are included in the export archive.
+          Regenerate exports after reviewing to update Precision, Recall, F1 and
+          the analytical report.
+        </p>
+      </details>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let experimentId = null,
+        state = null,
+        current = null,
+        dirty = false,
+        pendingStart = null,
+        loading = false;
+      function node(tag, text) {
+        const element = document.createElement(tag);
+        if (text !== undefined) element.textContent = text;
+        return element;
+      }
+      function message(id, text, error = false) {
+        $(id).textContent = text;
+        $(id).classList.toggle("error", error);
+      }
+      async function api(path, data) {
+        const response = await fetch(
+          path,
+          data === undefined
+            ? {}
+            : {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data),
+              },
+        );
+        const output = await response.json();
+        if (!response.ok) throw new Error(output.error || "Request failed.");
+        return output;
+      }
+      function metric(title, value) {
+        const card = node("div");
+        card.className = "metric";
+        card.append(node("strong", value), node("span", title));
+        return card;
+      }
+      function rate(value) {
+        return value === null || value === undefined
+          ? "Pending"
+          : `${(100 * value).toFixed(1)}%`;
+      }
+      function showMetrics() {
+        const s = state.summary;
+        $("metrics").replaceChildren(
+          metric(
+            "Paired texts",
+            `${s.paired_completed} / ${s.total_documents}`,
+          ),
+          metric(
+            "Entity agreement",
+            s.entity_agreement_percent === null
+              ? "N/A"
+              : `${s.entity_agreement_percent}%`,
+          ),
+          metric("Completed human reviews", `${s.reviewed_texts} / 30`),
+          metric("NER F1 against human labels", rate(s.accuracy.ner?.f1)),
+          metric("GPT F1 against human labels", rate(s.accuracy.gpt?.f1)),
+        );
+        $("config").textContent =
+          `${state.experiment.status} · ${state.experiment.model} · ${state.experiment.ner_mode} · prompt ${state.experiment.prompt_sha256.slice(0, 12)}${state.experiment.worker_error ? " · " + state.experiment.worker_error : ""}`;
+        $("config").classList.toggle("error", !!state.experiment.worker_error);
+      }
+      function fillDocuments(preferred) {
+        const values = state.documents.filter(
+          (doc) => !$("queue-only").checked || doc.in_review_queue,
+        );
+        const select = $("document-select");
+        select.replaceChildren();
+        for (const doc of values) {
+          const option = node(
+            "option",
+            `${doc.reviewed ? "Reviewed" : "Pending review"} · ${doc.topic} · ${doc.length_bucket} · ${doc.id.slice(0, 12)} · ${doc.status}`,
+          );
+          option.value = doc.id;
+          select.append(option);
+        }
+        if (values.some((doc) => doc.id === preferred))
+          select.value = preferred;
+        else if (values.length)
+          select.value = (values.find((doc) => !doc.reviewed) || values[0]).id;
+      }
+      async function loadExperiments(preferred) {
+        const data = await api("/api/benchmark/experiments");
+        $("experiment").replaceChildren();
+        for (const exp of data.experiments) {
+          const option = node(
+            "option",
+            `${new Date(exp.created_at).toLocaleString()} · ${exp.status} · ${exp.documents} texts · ${exp.id.slice(0, 8)}`,
+          );
+          option.value = exp.id;
+          $("experiment").append(option);
+        }
+        if (!data.experiments.length) {
+          message(
+            "status",
+            "Prepare and run a benchmark to populate this dashboard.",
+          );
+          return;
+        }
+        if (data.experiments.some((exp) => exp.id === preferred))
+          $("experiment").value = preferred;
+        await selectExperiment($("experiment").value);
+      }
+      async function selectExperiment(id) {
+        experimentId = id;
+        location.hash = id;
+        state = await api(`/api/benchmark/${id}`);
+        showMetrics();
+        fillDocuments();
+        if ($("document-select").value)
+          await loadDocument($("document-select").value);
+        message(
+          "status",
+          `Loaded ${state.documents.length} corpus texts. Human review is ${state.summary.human_review_complete ? "complete" : "pending"}.`,
+        );
+      }
+      async function loadDocument(id) {
+        if (dirty && !confirm("Discard unsaved review changes?")) {
+          if (current) $("document-select").value = current.document.id;
+          return;
+        }
+        current = await api(`/api/benchmark/${experimentId}/document/${id}`);
+        const doc = current.document;
+        const result = current.result;
+        const review = current.review || {};
+        $("source").value = doc.text;
+        $("source-meta").replaceChildren(
+          node(
+            "span",
+            `${doc.source.kind} · ${doc.source.title} · ${doc.topic} · ${doc.length} characters `,
+          ),
+        );
+        if (doc.source.url) {
+          const parsed = new URL(doc.source.url);
+          if (["http:", "https:"].includes(parsed.protocol)) {
+            const link = node("a", "Open source");
+            link.href = parsed.href;
+            link.target = "_blank";
+            link.rel = "noopener";
+            $("source-meta").append(link);
+          }
+        }
+        $("ner").textContent = JSON.stringify(result?.ner ?? [], null, 2);
+        $("gpt").textContent = JSON.stringify(result?.llm ?? [], null, 2);
+        $("differences").textContent = JSON.stringify(
+          result?.comparison ?? {
+            status: result?.status,
+            error: result?.error,
+          },
+          null,
+          2,
+        );
+        $("gold").value = JSON.stringify(review.gold_entities || [], null, 2);
+        $("reviewer").value = review.reviewed_by || $("reviewer").value;
+        $("notes").value = review.notes || "";
+        $("complete").checked = !!review.complete;
+        $("label").replaceChildren(
+          ...state.labels.map((label) => {
+            const option = node("option", label);
+            option.value = label;
+            return option;
+          }),
+        );
+        dirty = false;
+        message(
+          "review-status",
+          review.complete
+            ? "Saved human review."
+            : "Awaiting your annotations.",
+        );
+      }
+      function draft(field) {
+        if (!current) return;
+        const entities = (current.result?.[field] || [])
+          .filter(
+            (entity) =>
+              Number.isInteger(entity.start) &&
+              Number.isInteger(entity.end) &&
+              !entity.alignment_error,
+          )
+          .map(({ start, end, text, label }) => ({ start, end, text, label }));
+        $("gold").value = JSON.stringify(entities, null, 2);
+        $("complete").checked = false;
+        dirty = true;
+        message(
+          "review-status",
+          "Draft loaded. Check every entity and the rest of the text before marking the review complete.",
+        );
+      }
+      $("ner-draft").onclick = () => draft("ner");
+      $("gpt-draft").onclick = () => draft("llm");
+      $("add-selection").onclick = () => {
+        try {
+          const source = $("source");
+          if (source.selectionStart === source.selectionEnd)
+            throw new Error(
+              "Select an entity substring in the original text first.",
+            );
+          const start = Array.from(
+            source.value.slice(0, source.selectionStart),
+          ).length;
+          const end = Array.from(
+            source.value.slice(0, source.selectionEnd),
+          ).length;
+          const entities = JSON.parse($("gold").value);
+          if (!Array.isArray(entities))
+            throw new Error("Gold annotations must be a JSON list.");
+          entities.push({
+            start,
+            end,
+            text: Array.from(source.value).slice(start, end).join(""),
+            label: $("label").value,
+          });
+          $("gold").value = JSON.stringify(entities, null, 2);
+          dirty = true;
+        } catch (error) {
+          message("review-status", error.message, true);
+        }
+      };
+      for (const id of ["gold", "reviewer", "notes", "complete"])
+        $(id).addEventListener("input", () => (dirty = true));
+      $("save").onclick = async () => {
+        if (!current) return;
+        $("save").disabled = true;
+        try {
+          const saved = await api("/api/benchmark/review", {
+            experiment_id: experimentId,
+            document_id: current.document.id,
+            gold_entities: JSON.parse($("gold").value),
+            reviewed_by: $("reviewer").value,
+            notes: $("notes").value,
+            complete: $("complete").checked,
+            revision: current.review?.revision ?? null,
+          });
+          current.review = saved.review;
+          dirty = false;
+          message(
+            "review-status",
+            saved.review.complete
+              ? "Human review saved. Metrics now include these labels."
+              : "Draft saved; excluded from accuracy metrics.",
+          );
+          state = await api(`/api/benchmark/${experimentId}`);
+          showMetrics();
+          fillDocuments(current.document.id);
+        } catch (error) {
+          message("review-status", error.message, true);
+        } finally {
+          $("save").disabled = false;
+        }
+      };
+      $("reload-document").onclick = () =>
+        current && loadDocument(current.document.id);
+      $("document-select").onchange = () =>
+        loadDocument($("document-select").value).catch((error) =>
+          message("status", error.message, true),
+        );
+      $("queue-only").onchange = () => {
+        fillDocuments(current?.document.id);
+        if ($("document-select").value)
+          loadDocument($("document-select").value);
+      };
+      $("next").onclick = () => {
+        const docs = state.documents.filter(
+          (doc) =>
+            (!$("queue-only").checked || doc.in_review_queue) && !doc.reviewed,
+        );
+        if (!docs.length) {
+          message("review-status", "All texts in this selection are reviewed.");
+          return;
+        }
+        const id =
+          docs.find((doc) => doc.id !== current?.document.id)?.id || docs[0].id;
+        $("document-select").value = id;
+        loadDocument(id);
+      };
+      $("experiment").onchange = () => {
+        if (dirty && !confirm("Discard unsaved review changes?")) {
+          $("experiment").value = experimentId;
+          return;
+        }
+        dirty = false;
+        selectExperiment($("experiment").value).catch((error) =>
+          message("status", error.message, true),
+        );
+      };
+      $("refresh").onclick = async () => {
+        try {
+          if (dirty) {
+            state = await api(`/api/benchmark/${experimentId}`);
+            showMetrics();
+            message(
+              "status",
+              "Metrics refreshed. Your unsaved annotations are still in the editor.",
+            );
+          } else await loadExperiments(experimentId);
+        } catch (error) {
+          message("status", error.message, true);
+        }
+      };
+      $("export").onclick = async () => {
+        if (!experimentId) return;
+        $("export").disabled = true;
+        message("status", "Building current exports and analytical report…");
+        try {
+          const data = await api("/api/benchmark/export", {
+            experiment_id: experimentId,
+          });
+          const report = node("a", "Open analytical report");
+          report.href = data.report_url;
+          report.target = "_blank";
+          report.rel = "noopener";
+          const zip = node("a", "Download complete export archive");
+          zip.href = data.zip_url;
+          $("exports").replaceChildren(report, zip);
+          message(
+            "status",
+            "Exports are ready. Accuracy metrics reflect completed human reviews only.",
+          );
+        } catch (error) {
+          message("status", error.message, true);
+        } finally {
+          $("export").disabled = false;
+        }
+      };
+      async function start(resume) {
+        if (!$("authorize").checked) {
+          message("status", "Enable sending the corpus to OpenAI first.", true);
+          return;
+        }
+        if (!pendingStart) pendingStart = crypto.randomUUID();
+        $("start").disabled = $("retry").disabled = true;
+        try {
+          const output = await api("/api/benchmark/start", {
+            request_id: pendingStart,
+            resume_id: resume ? experimentId : null,
+          });
+          pendingStart = null;
+          await loadExperiments(output.experiment_id);
+          message(
+            "status",
+            "Benchmark started. Progress refreshes while the experiment runs.",
+          );
+        } catch (error) {
+          message("status", error.message, true);
+        } finally {
+          $("start").disabled = $("retry").disabled = false;
+        }
+      }
+      $("start").onclick = () => start(false);
+      $("retry").onclick = () => start(true);
+      setInterval(async () => {
+        if (!experimentId || state?.experiment.status !== "running" || loading)
+          return;
+        loading = true;
+        try {
+          state = await api(`/api/benchmark/${experimentId}`);
+          showMetrics();
+          if (!dirty) fillDocuments(current?.document.id);
+        } catch (error) {
+          message("status", error.message, true);
+        } finally {
+          loading = false;
+        }
+      }, 5000);
+      loadExperiments(location.hash.slice(1)).catch((error) =>
+        message("status", error.message, true),
+      );
+    </script>
+  </body>
+</html>

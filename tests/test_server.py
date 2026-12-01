@@ -5,9 +5,13 @@ from __future__ import annotations
 import json
 import threading
 import urllib.request
+from uuid import uuid4
+
+import pytest
 
 from sensitive_extractor.extractor import SensitiveExtractor
 from sensitive_extractor.server import build_server, render_page
+from sensitive_extractor.storage import RunStore
 
 
 def _request(url: str, data: dict | None = None):
@@ -30,9 +34,10 @@ def test_render_page_embeds_sample():
     assert "<textarea" in page
 
 
-def test_server_end_to_end_without_ner():
+def test_server_end_to_end_without_ner(tmp_path):
     extractor = SensitiveExtractor(nlp=None)
-    httpd = build_server(host="127.0.0.1", port=0, extractor=extractor)
+    store = RunStore("sqlite:///" + str(tmp_path / "runs.db"))
+    httpd = build_server(host="127.0.0.1", port=0, extractor=extractor, store=store)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
 
@@ -68,6 +73,25 @@ def test_server_end_to_end_without_ner():
         )
         assert status == 200
         assert json.loads(body)["cached"] is True
+
+        status, body = _request(base + "/api/config")
+        assert json.loads(body)["database"] == "sqlite"
+        status, body = _request(base + "/extractor")
+        assert status == 200
+
+        run_id = str(uuid4())
+        payload = {"text": "Անուշը test@example.com", "request_id": run_id, "use_openai": False}
+        status, body = _request(base + "/api/compare", payload)
+        saved = json.loads(body)
+        assert saved["status"] == "ner_only"
+        assert saved["llm"] is None
+        status, body = _request(base + "/api/runs/" + run_id)
+        assert json.loads(body) == saved
+        status, body = _request(base + "/api/runs")
+        assert json.loads(body)["runs"][0]["id"] == run_id
+        with pytest.raises(urllib.error.HTTPError) as error:
+            _request(base + "/api/compare", {"text": "", "request_id": str(uuid4())})
+        assert error.value.code == 400
     finally:
         httpd.shutdown()
         httpd.server_close()

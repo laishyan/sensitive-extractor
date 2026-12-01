@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NER Lab · Comparison workspace</title>
+    <style>
+      :root {
+        --ink: #17243a;
+        --muted: #64748b;
+        --line: #dce3ee;
+        --paper: #fff;
+        --bg: #f3f6fb;
+        --blue: #3156d3;
+        --green: #137b58;
+        --amber: #9c5612;
+        --red: #b13750;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 "Segoe UI",
+          Arial,
+          sans-serif;
+      }
+      button,
+      textarea,
+      input {
+        font: inherit;
+      }
+      button,
+      a {
+        touch-action: manipulation;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      a {
+        color: var(--blue);
+      }
+      .top {
+        background: #14233f;
+        color: white;
+        padding: 18px 4vw;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      .brand {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.7px;
+      }
+      .brand span {
+        font-weight: 400;
+        color: #aabce0;
+      }
+      .top a {
+        color: #d6e2ff;
+        font-size: 14px;
+      }
+      .top small {
+        color: #b1c2e4;
+      }
+      main {
+        max-width: 1700px;
+        margin: auto;
+        padding: 32px 4vw 60px;
+      }
+      .heading {
+        display: flex;
+        gap: 20px;
+        align-items: end;
+        justify-content: space-between;
+        margin-bottom: 24px;
+      }
+      h1 {
+        font-size: 30px;
+        letter-spacing: -0.8px;
+        margin: 0 0 6px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 0;
+      }
+      p {
+        margin: 0;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .eyebrow {
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        color: var(--blue);
+        text-transform: uppercase;
+        margin-bottom: 8px;
+      }
+      .connections {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 16px;
+      }
+      .badge {
+        font-size: 13px;
+        border-radius: 6px;
+        padding: 5px 10px;
+        background: #e8edf5;
+        color: #435675;
+        display: inline-block;
+      }
+      .badge.good {
+        background: #ddf3e9;
+        color: var(--green);
+      }
+      .badge.warn {
+        background: #fff0d9;
+        color: var(--amber);
+      }
+      .editor,
+      .history {
+        background: var(--paper);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 22px;
+        box-shadow: 0 3px 12px #1f365006;
+      }
+      .editor-title {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 158px;
+        padding: 16px;
+        border: 1px solid #c8d3e2;
+        border-radius: 8px;
+        resize: vertical;
+        color: var(--ink);
+        background: #fcfdff;
+        line-height: 1.7;
+      }
+      textarea:focus {
+        outline: 3px solid #3156d321;
+        border-color: var(--blue);
+      }
+      .controls {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .buttons {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      button {
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink);
+        padding: 10px 15px;
+        border-radius: 7px;
+        font-weight: 600;
+      }
+      button.primary {
+        background: var(--blue);
+        border-color: var(--blue);
+        color: white;
+      }
+      .consent {
+        display: flex;
+        gap: 9px;
+        align-items: start;
+        font-size: 14px;
+        color: #475569;
+        max-width: 650px;
+      }
+      .consent input {
+        margin-top: 5px;
+        accent-color: var(--blue);
+      }
+      .note {
+        font-size: 14px;
+        color: var(--muted);
+        margin-top: 10px;
+      }
+      .status {
+        min-height: 26px;
+        margin: 13px 0 0;
+        font-size: 14px;
+      }
+      .error {
+        color: var(--red);
+      }
+      .notice {
+        margin-top: 12px;
+        padding: 12px 14px;
+        background: #fff6e8;
+        border-radius: 7px;
+        font-size: 14px;
+      }
+      .notice code {
+        overflow-wrap: anywhere;
+      }
+      .results-head {
+        margin: 28px 0 12px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+      }
+      .metrics {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .results-wrap {
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: white;
+      }
+      .results {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        min-width: 940px;
+      }
+      .results th {
+        background: #f8faff;
+        text-align: left;
+        padding: 16px 18px;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+      }
+      .results th span {
+        display: block;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--muted);
+        margin-top: 3px;
+      }
+      .results td {
+        vertical-align: top;
+        padding: 18px;
+        border-right: 1px solid var(--line);
+        height: 260px;
+        overflow-wrap: anywhere;
+      }
+      .results td:last-child {
+        border: 0;
+      }
+      .source {
+        white-space: pre-wrap;
+        line-height: 1.9;
+      }
+      .entity {
+        padding: 11px 0;
+        border-bottom: 1px solid #edf0f6;
+      }
+      .entity:first-child {
+        padding-top: 0;
+      }
+      .entity-text {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 5px;
+        white-space: pre-wrap;
+      }
+      .tag {
+        font-size: 12px;
+        padding: 3px 6px;
+        background: #edf1fb;
+        color: #34508e;
+        border-radius: 4px;
+        display: inline-block;
+      }
+      .offset {
+        font-size: 12px;
+        color: var(--muted);
+        margin-left: 6px;
+      }
+      .diff {
+        padding: 10px 12px;
+        background: #fff5e8;
+        border-left: 3px solid #d98c35;
+        border-radius: 4px;
+        margin-bottom: 10px;
+        font-size: 14px;
+      }
+      .diff strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .diff small {
+        display: block;
+        color: #685846;
+        margin-top: 4px;
+      }
+      .empty {
+        color: #7a889d;
+        font-size: 14px;
+      }
+      .results-footer {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 10px 0 26px;
+      }
+      .history-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+      .history-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+        font-size: 14px;
+      }
+      .history-table th {
+        color: var(--muted);
+        font-weight: 500;
+        padding: 8px;
+      }
+      .history-table td {
+        border-top: 1px solid var(--line);
+        padding: 11px 8px;
+      }
+      .history-table button {
+        padding: 5px 12px;
+        font-size: 14px;
+      }
+      .history-scroll {
+        overflow: auto;
+      }
+      .history-table {
+        min-width: 630px;
+      }
+      details {
+        margin-top: 20px;
+        font-size: 14px;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--blue);
+      }
+      details p,
+      details pre {
+        margin-top: 10px;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #edf1f8;
+        padding: 14px;
+        border-radius: 7px;
+        overflow-wrap: anywhere;
+      }
+      label[for="input"] {
+        font-weight: 600;
+      }
+      .hidden {
+        display: none !important;
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 22px 16px;
+        }
+        .top {
+          padding: 16px;
+        }
+        .heading {
+          display: block;
+        }
+        h1 {
+          font-size: 26px;
+        }
+        .editor,
+        .history {
+          padding: 16px;
+        }
+        .controls {
+          gap: 14px;
+        }
+        .top small {
+          display: none;
+        }
+        .results-head {
+          align-items: start;
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">NER <span>/ Lab</span></div>
+      <small>Armenian sensitive information · evaluation workspace</small>
+      <nav>
+        <a href="/benchmark">Benchmark &amp; human review</a> ·
+        <a href="/extractor">Original extractor</a>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <div class="eyebrow">Model comparison</div>
+          <h1>One text. Two extractions.</h1>
+          <p class="muted">
+            Compare your Armenian NER system with OpenAI and inspect every
+            difference.
+          </p>
+          <div id="connections" class="connections" aria-live="polite">
+            <span class="badge">Checking configuration…</span>
+          </div>
+        </div>
+      </div>
+      <section class="editor" aria-labelledby="input-label">
+        <div class="editor-title">
+          <label id="input-label" for="input">Input text</label
+          ><span id="char-count" class="muted">0 / 10,000</span>
+        </div>
+        <textarea
+          id="input"
+          maxlength="10000"
+          spellcheck="false"
+          placeholder="Paste Armenian or mixed-language text here…"
+        ></textarea>
+        <div class="controls">
+          <div class="buttons">
+            <button id="compare" class="primary" disabled>
+              Compare both models</button
+            ><button id="ner-only">Run NER only</button
+            ><button id="example">Load example</button>
+          </div>
+          <label class="consent"
+            ><input id="consent" type="checkbox" /><span
+              >Send this input text to OpenAI for comparison. Each run is saved
+              in the configured SQL database.</span
+            ></label
+          >
+        </div>
+        <div id="setup" class="notice hidden">
+          OpenAI is waiting for a server API key. Set
+          <code>OPENAI_API_KEY</code> and restart the server. You can run NER
+          and save results now.
+        </div>
+        <div id="status" class="status" role="status" aria-live="polite">
+          Ready for a new test.
+        </div>
+      </section>
+      <div class="results-head">
+        <h2>Comparison results</h2>
+        <div class="metrics" id="metrics">
+          <span class="badge">No run selected</span>
+        </div>
+      </div>
+      <div class="results-wrap">
+        <table class="results">
+          <thead>
+            <tr>
+              <th>Input text<span>Original source</span></th>
+              <th>
+                Your NER answer<span id="ner-caption">Local model + rules</span>
+              </th>
+              <th>
+                OpenAI answer<span id="llm-caption"
+                  >Independent extraction</span
+                >
+              </th>
+              <th>Differences<span>Entities, labels and boundaries</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td id="source" class="source">
+                <span class="empty">Your input will appear here.</span>
+              </td>
+              <td id="ner-output">
+                <span class="empty">Run a test to see detected entities.</span>
+              </td>
+              <td id="llm-output">
+                <span class="empty"
+                  >OpenAI results appear after a comparison.</span
+                >
+              </td>
+              <td id="diff-output">
+                <span class="empty"
+                  >Differences will be detected automatically.</span
+                >
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="results-footer">
+        Agreement uses exact source positions and labels. ORG / ORGANIZATION and
+        MONEY / FINANCIAL_AMOUNT are treated as equivalent. Differences require
+        review. OpenAI output is a second model answer, and agreement does not
+        measure accuracy.
+      </p>
+      <section class="history">
+        <div class="history-head">
+          <h2>Saved test runs</h2>
+          <button id="refresh">Refresh history</button>
+        </div>
+        <div class="history-scroll">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Input</th>
+                <th>Run time</th>
+                <th>Status</th>
+                <th>Differences</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="history">
+              <tr>
+                <td colspan="5" class="empty">Loading saved runs…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <details>
+        <summary>Connection and comparison setup</summary>
+        <p>
+          Կոնֆիդենցիալ ինֆորմացիայի համեմատություն։ The API key stays on the
+          Python server. SQLite is the default SQL database. Set DATABASE_URL
+          before starting to switch to MySQL.
+        </p>
+        <pre>
+python -m pip install -e ".[comparison,dev]"
+# Configure OPENAI_API_KEY in the server environment.
+# Optional model selection with OPENAI_MODEL (default gpt-4.1-mini).
+# Optional MySQL connection (create the database first).
+# DATABASE_URL=mysql://USER:PASSWORD@127.0.0.1:3306/ner_lab
+python -m sensitive_extractor --serve --open-browser</pre
+        >
+        <p>
+          The database retains each input, NER mode, model, prompt version,
+          entity offsets, differences, timing, token usage and provider
+          failures. History shows the most recent 50 runs.
+        </p>
+      </details>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let config = null,
+        busy = false,
+        pending = null;
+      const sample =
+        "Ես տվի Եփրեմին 100000 դրամ։\n\nԱնուշը զանգահարեց +374 91 123456 համարով, էլ. փոստը՝ anush@example.am։\n\nՀանդիպումը նշանակված է 18:42-ին։";
+      function element(tag, text, className) {
+        const node = document.createElement(tag);
+        if (text !== undefined) node.textContent = text;
+        if (className) node.className = className;
+        return node;
+      }
+      function status(text, error = false) {
+        $("status").textContent = text;
+        $("status").classList.toggle("error", error);
+      }
+      function controls() {
+        $("compare").disabled =
+          busy || !config?.openai_configured || !$("consent").checked;
+        $("ner-only").disabled = busy;
+        $("example").disabled = busy;
+        $("input").disabled = busy;
+        $("consent").disabled = busy;
+      }
+      async function api(path, options) {
+        const response = await fetch(path, options);
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Request failed.");
+        return data;
+      }
+      function empty(target, text) {
+        target.replaceChildren(element("p", text, "empty"));
+      }
+      function entities(target, values) {
+        target.replaceChildren();
+        if (!values.length) {
+          empty(target, "No entities detected.");
+          return;
+        }
+        for (const entity of values) {
+          const row = element("div", undefined, "entity");
+          row.append(
+            element("span", entity.text, "entity-text"),
+            element("span", entity.label, "tag"),
+            element(
+              "span",
+              entity.alignment_error
+                ? "Could not locate in input"
+                : `${entity.start}–${entity.end}`,
+              "offset",
+            ),
+          );
+          target.append(row);
+        }
+      }
+      function showRun(run) {
+        $("source").textContent = run.input_text;
+        entities($("ner-output"), run.ner);
+        $("ner-caption").textContent = run.ner_mode;
+        $("llm-caption").textContent = run.model || "Independent extraction";
+        if (run.llm === null)
+          empty($("llm-output"), run.error || "OpenAI was not run.");
+        else entities($("llm-output"), run.llm);
+        const comparison = run.comparison;
+        const diff = $("diff-output");
+        diff.replaceChildren();
+        if (!comparison)
+          empty(
+            diff,
+            run.status === "running"
+              ? "Run is still pending. Refresh history to check its result."
+              : "Comparison is available after both models return successfully.",
+          );
+        else {
+          const titles = {
+            ner_only: "Found only by your NER",
+            llm_only: "Found only by OpenAI",
+            llm_unaligned: "OpenAI text could not be located in the input",
+            label: "Different labels",
+            boundary: "Different text boundaries",
+            boundary_and_label: "Different boundaries and labels",
+          };
+          for (const row of comparison.rows.filter(
+            (row) => row.kind !== "match",
+          )) {
+            const card = element("div", undefined, "diff");
+            card.append(element("strong", titles[row.kind]));
+            for (const [label, entity] of [
+              ["NER", row.ner],
+              ["OpenAI", row.llm],
+            ])
+              if (entity)
+                card.append(
+                  element("div", `${label} · ${entity.text}`),
+                  element(
+                    "small",
+                    entity.alignment_error
+                      ? `${entity.label} · ${entity.alignment_error} Requested occurrence ${entity.occurrence}.`
+                      : `${entity.label} · characters ${entity.start}–${entity.end}`,
+                  ),
+                );
+            diff.append(card);
+          }
+          if (!comparison.differences)
+            empty(diff, "Both systems returned the same entities and labels.");
+        }
+        const metrics = $("metrics");
+        metrics.replaceChildren(
+          element("span", run.status.replaceAll("_", " "), "badge"),
+          element("span", `${run.ner.length} NER entities`, "badge"),
+        );
+        if (comparison) {
+          metrics.append(
+            element(
+              "span",
+              `${comparison.differences} differences`,
+              "badge warn",
+            ),
+            element(
+              "span",
+              comparison.agreement_percent === null
+                ? "Agreement N/A"
+                : `${comparison.agreement_percent}% agreement`,
+              "badge good",
+            ),
+          );
+        }
+        if (run.elapsed_ms !== undefined)
+          metrics.append(
+            element(
+              "span",
+              `${(run.elapsed_ms / 1000).toFixed(2)}s total`,
+              "badge",
+            ),
+          );
+        status(
+          run.error ||
+            `Saved run ${run.id.slice(0, 8)} · ${new Date(run.created_at).toLocaleString()}`,
+          !!run.error,
+        );
+      }
+      async function loadHistory() {
+        try {
+          const data = await api("/api/runs");
+          const target = $("history");
+          target.replaceChildren();
+          if (!data.runs.length) {
+            const row = element("tr");
+            const cell = element(
+              "td",
+              "No saved runs yet. Start with the example text.",
+              "empty",
+            );
+            cell.colSpan = 5;
+            row.append(cell);
+            target.append(row);
+            return;
+          }
+          for (const run of data.runs) {
+            const row = element("tr");
+            row.append(
+              element("td", run.preview),
+              element("td", new Date(run.created_at).toLocaleString()),
+              element("td", run.status.replaceAll("_", " ")),
+              element("td", run.differences ?? "—"),
+            );
+            const cell = element("td");
+            const open = element("button", "Open");
+            open.addEventListener("click", async () => {
+              if (busy) return;
+              try {
+                const full = await api(`/api/runs/${run.id}`);
+                showRun(full);
+              } catch (error) {
+                status(error.message, true);
+              }
+            });
+            cell.append(open);
+            row.append(cell);
+            target.append(row);
+          }
+        } catch (error) {
+          const row = element("tr");
+          const cell = element("td", error.message, "error");
+          cell.colSpan = 5;
+          row.append(cell);
+          $("history").replaceChildren(row);
+        }
+      }
+      async function run(useOpenAI) {
+        const text = $("input").value;
+        if (!text.trim()) {
+          status("Enter some text first.", true);
+          return;
+        }
+        if (useOpenAI && !$("consent").checked) {
+          status("Enable sending this input to OpenAI first.", true);
+          return;
+        }
+        if (
+          !pending ||
+          pending.text !== text ||
+          pending.use_openai !== useOpenAI
+        )
+          pending = {
+            text,
+            use_openai: useOpenAI,
+            request_id: crypto.randomUUID(),
+          };
+        busy = true;
+        controls();
+        status(
+          useOpenAI
+            ? "Running your NER, then asking OpenAI to extract the same text…"
+            : "Running your local NER…",
+        );
+        try {
+          const result = await api("/api/compare", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(pending),
+          });
+          showRun(result);
+          pending = null;
+          await loadHistory();
+        } catch (error) {
+          status(
+            `${error.message} Retry keeps the same request ID to avoid repeating a saved API call.`,
+            true,
+          );
+        } finally {
+          busy = false;
+          controls();
+        }
+      }
+      $("input").addEventListener("input", () => {
+        $("char-count").textContent =
+          `${$("input").value.length.toLocaleString()} / 10,000`;
+      });
+      $("example").addEventListener("click", () => {
+        $("input").value = sample;
+        $("input").dispatchEvent(new Event("input"));
+      });
+      $("consent").addEventListener("change", controls);
+      $("compare").addEventListener("click", () => run(true));
+      $("ner-only").addEventListener("click", () => run(false));
+      $("refresh").addEventListener("click", loadHistory);
+      async function init() {
+        try {
+          config = await api("/api/config");
+          $("connections").replaceChildren(
+            element("span", `NER · ${config.ner_mode}`, "badge good"),
+            element(
+              "span",
+              config.openai_configured
+                ? `OpenAI · ${config.model}`
+                : "OpenAI · key needed",
+              config.openai_configured ? "badge good" : "badge warn",
+            ),
+            element("span", `SQL · ${config.database}`, "badge good"),
+          );
+          $("setup").classList.toggle("hidden", config.openai_configured);
+          controls();
+        } catch (error) {
+          status(error.message, true);
+        }
+        await loadHistory();
+      }
+      init();
+    </script>
+  </body>
+</html>

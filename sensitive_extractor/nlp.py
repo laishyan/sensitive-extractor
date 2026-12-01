@@ -60,14 +60,7 @@ def build_pipeline(
         kwargs["dir"] = model_dir
 
     if offline:
-        # REUSE_RESOURCES-ը խնդրում է չներբեռնել/չթարմացնել, այլ օգտագործել
-        # առկա ռեսուրսները։ Եթե մոդելները բացակայում են՝ դուրս կգա բացատրող
-        # սխալով, որից հետո պետք է կանչել ``download()``։
-        try:
-            from stanza import DownloadMethod
-
-            kwargs["download_method"] = DownloadMethod.REUSE_RESOURCES
-        except Exception:  # pragma: no cover - stanza-ի հին տարբերակներ
-            kwargs["download_method"] = None
+        # None disables both resource-index updates and missing-model downloads.
+        kwargs["download_method"] = None
 
     return stanza.Pipeline(**kwargs)

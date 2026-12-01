@@ -17,11 +17,19 @@ from __future__ import annotations
 import json
 import threading
 import time
+import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
 
+from .benchmark_api import BenchmarkAPI
+from .benchmark_store import RevisionConflict
+from .experiment import Experiment
 from .extractor import SensitiveExtractor, unique_span_texts
 from .highlight import LABEL_COLORS, highlight_html
+from .llm import ProviderError
+from .storage import RunStore
 
 DEFAULT_SAMPLE = """Ես տվի Եփրեմին 100000 դրամ։
 
@@ -257,10 +265,15 @@ def render_page(sample_text: str = DEFAULT_SAMPLE) -> str:
     return PAGE_HTML.replace("SAMPLE_TEXT", sample_json)
 
 
-def make_handler(extractor: SensitiveExtractor, page_html: str):
+def make_handler(
+    extractor: SensitiveExtractor, page_html: str, store=None, provider=None
+):
     """Ստեղծում է HTTP handler-ի դասը՝ կցված extractor-ին։"""
 
     lock = threading.Lock()
+    experiment = Experiment(extractor, store or RunStore(), provider, lock)
+    benchmark = BenchmarkAPI(experiment)
+    comparison_page = Path(__file__).with_name("comparison.html").read_bytes()
     # Նույն տեքստի կրկնակի ստուգումները վերադարձվում են ակնթարթորեն։
     cache: dict[str, dict] = {}
     cache_limit = 128
@@ -285,24 +298,138 @@ def make_handler(extractor: SensitiveExtractor, page_html: str):
 
         def do_GET(self) -> None:  # noqa: N802 (stdlib API)
             if self.path in ("/", "/index.html"):
+                self._send(200, comparison_page, "text/html; charset=utf-8")
+            elif self.path == "/benchmark":
+                self._send(
+                    200,
+                    Path(__file__).with_name("benchmark.html").read_bytes(),
+                    "text/html; charset=utf-8",
+                )
+            elif self.path.startswith("/api/benchmark/"):
+                try:
+                    if "/download/" in self.path:
+                        content, mime = benchmark.download(self.path)
+                        self._send(200, content, mime)
+                    else:
+                        self._send_json(200, benchmark.get(self.path))
+                except (ValueError, FileNotFoundError) as exc:
+                    self._send_json(400, {"error": str(exc)})
+                except Exception:
+                    self._send_json(
+                        503, {"error": "Cannot read the benchmark database or export."}
+                    )
+            elif self.path == "/extractor":
                 self._send(200, page_html.encode("utf-8"), "text/html; charset=utf-8")
             elif self.path == "/api/health":
                 self._send_json(200, {"ok": True})
+            elif self.path == "/api/config":
+                self._send_json(200, experiment.configuration())
+            elif self.path == "/api/runs":
+                try:
+                    self._send_json(200, {"runs": experiment.store.recent()})
+                except Exception:
+                    self._send_json(
+                        503, {"error": "Cannot read the comparison database."}
+                    )
+            elif self.path.startswith("/api/runs/"):
+                try:
+                    run_id = str(uuid.UUID(urlsplit(self.path).path.rsplit("/", 1)[-1]))
+                    run = experiment.store.get(run_id)
+                    self._send_json(
+                        200 if run else 404, run or {"error": "Run not found."}
+                    )
+                except ValueError:
+                    self._send_json(400, {"error": "Invalid run ID."})
+                except Exception:
+                    self._send_json(
+                        503, {"error": "Cannot read the comparison database."}
+                    )
             else:
                 self._send(404, b"Not found", "text/plain; charset=utf-8")
 
         def do_POST(self) -> None:  # noqa: N802 (stdlib API)
-            if self.path != "/api/extract":
+            if self.path not in (
+                "/api/extract",
+                "/api/compare",
+                "/api/benchmark/review",
+                "/api/benchmark/export",
+                "/api/benchmark/start",
+            ):
                 self._send(404, b"Not found", "text/plain; charset=utf-8")
+                return
+
+            if (
+                self.path != "/api/extract"
+                and self.headers.get_content_type() != "application/json"
+            ):
+                self._send_json(415, {"error": "Use Content-Type: application/json."})
                 return
 
             try:
                 length = int(self.headers.get("Content-Length") or 0)
+                if length < 0 or length > 200000:
+                    self._send_json(413, {"error": "Request body is too large."})
+                    return
                 raw = self.rfile.read(length)
                 data = json.loads(raw.decode("utf-8") or "{}")
-                text = str(data.get("text", ""))
+                if not isinstance(data, dict) or not isinstance(
+                    data.get("text", ""), str
+                ):
+                    raise ValueError("Expected an object with a text string.")
+                text = data.get("text", "")
             except (ValueError, UnicodeDecodeError):
                 self._send_json(400, {"error": "invalid JSON body"})
+                return
+
+            if self.path == "/api/compare":
+                try:
+                    if not text.strip() or len(text) > 10000:
+                        raise ValueError("Enter between 1 and 10,000 characters.")
+                    use_openai = data.get("use_openai", True)
+                    if type(use_openai) is not bool:
+                        raise ValueError("use_openai must be true or false.")
+                    run_id = str(uuid.UUID(data["request_id"]))
+                    run = experiment.run(text, run_id, use_openai)
+                    self._send_json(200, run)
+                except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    message = (
+                        str(exc)
+                        if isinstance(exc, ValueError)
+                        else "A valid UUID request_id is required."
+                    )
+                    self._send_json(400, {"error": message})
+                except ProviderError as exc:
+                    self._send_json(503, {"error": str(exc)})
+                except Exception:
+                    self._send_json(
+                        503,
+                        {
+                            "error": "Cannot save the run. Check the SQL connection before retrying."
+                        },
+                    )
+                return
+
+            if self.path.startswith("/api/benchmark/"):
+                try:
+                    self._send_json(200, benchmark.post(self.path, data))
+                except RevisionConflict as exc:
+                    self._send_json(409, {"error": str(exc)})
+                except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    self._send_json(
+                        400,
+                        {
+                            "error": str(exc)
+                            if isinstance(exc, ValueError)
+                            else "Invalid benchmark request."
+                        },
+                    )
+                except Exception:
+                    self._send_json(
+                        503,
+                        {
+                            "error": "Cannot save the benchmark record or generate the report."
+                        },
+                    )
                 return
 
             started = time.perf_counter()
@@ -324,9 +451,7 @@ def make_handler(extractor: SensitiveExtractor, page_html: str):
 
             payload = dict(result)
             payload["label_colors"] = LABEL_COLORS
-            payload["elapsed_ms"] = round(
-                (time.perf_counter() - started) * 1000, 1
-            )
+            payload["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 1)
             payload["cached"] = is_cached
             self._send_json(200, payload)
 
@@ -341,12 +466,14 @@ def build_server(
     host: str = "127.0.0.1",
     port: int = 8765,
     extractor: SensitiveExtractor | None = None,
+    store: RunStore | None = None,
+    provider=None,
 ) -> ThreadingHTTPServer:
     """Կառուցում է (բայց չի սկսում) HTTP սերվերը։"""
 
     if extractor is None:
         raise ValueError("extractor-ը պարտադիր է")
-    handler = make_handler(extractor, render_page())
+    handler = make_handler(extractor, render_page(), store, provider)
     return ThreadingHTTPServer((host, port), handler)
 
 

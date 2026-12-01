@@ -8,3 +8,6 @@ venv/
 *.egg-info/
 examples/sample_out.json
 examples/sample_highlight.html
+.env
+.env.*
+!.env.example

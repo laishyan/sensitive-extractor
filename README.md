@@ -1,5 +1,158 @@
 # sensitive-extractor (on-prem)
 
+## Assignment benchmark and human review
+
+Open `/benchmark` in the running website to inspect experiments, review the
+selected 30 texts, and download the complete results and analytical report.
+The dashboard keeps reviewed gold labels separate from model-generated drafts.
+Precision, Recall and F1 use only reviews you explicitly mark complete.
+
+```powershell
+python -m pip install -e ".[dev,comparison,benchmark]"
+python scripts/benchmark.py prepare
+python scripts/benchmark.py run --key-prompt
+```
+
+The prepared corpus contains 140 contiguous public ARLIS excerpts and 60 marked
+synthetic cases spanning additional topics. Texts have stable SHA-256 IDs and
+source metadata. Length and complexity groups are automatic proxies, documented
+in the report. Training-set overlap is unknown. The public-document collection
+must be present to repeat corpus selection. The stored database is sufficient
+to rerun the already selected texts.
+
+Each experiment freezes the prompt text and hash, phrase configuration, GPT
+snapshot (`gpt-4.1-mini-2025-04-14`), corpus IDs, NER source hashes, and Stanza
+weight hashes. Both models are exported through the same entity schema. A changed
+prompt, NER code, or weights requires a new experiment. Completed results are
+skipped during resume. Only transient provider failures receive bounded retries.
+An active database lease prevents a second runner from claiming the experiment.
+
+```powershell
+python scripts/benchmark.py run --experiment-id EXPERIMENT_ID --retry-failed --key-prompt
+python scripts/benchmark.py export EXPERIMENT_ID
+python scripts/benchmark.py import-reviews EXPERIMENT_ID reviewed.json
+python scripts/benchmark.py sql-export --output SQLServer-import.sql
+```
+
+After a crashed runner, wait for its ten-minute lease to expire or use `--recover`
+only after confirming the previous process has stopped. A provider request whose
+response was lost can be charged again when retried. Saved successful results
+are reused. Fatal authentication, model-access or quota errors stop new calls.
+
+Exports are written under `data/benchmarks/EXPERIMENT_ID`. They include the corpus,
+manifest, two JSONL result files, individual JSON answers, per-text and per-entity
+CSV comparisons, review templates, saved human reviews, confirmed human-gold
+errors, and an HTML report with embedded graphs. A ZIP archive is created beside
+the export directory. Regenerate exports after completing reviews.
+
+For browser review, select a substring in the original text and add its entity
+label, or load either model's entities as a draft. Correct omissions, labels and
+boundaries, record your observations, enter your reviewer name, and explicitly
+mark the whole text reviewed. Empty gold lists are valid for reviewed negative
+texts. Save at least 30 reviews including matched entities and disagreement cases.
+Drafts never count toward the review requirement or accuracy metrics.
+
+The SQL Server launcher migrates missing benchmark records as well as legacy
+single-text runs. SSMS views `dbo.benchmark_corpus` and `dbo.benchmark_results`
+show the selected corpus and paired results. `sql-export` produces a repeatable
+Unicode SQL import for the same database when this session cannot connect directly.
+
+## Single-text comparison
+
+The local website at `http://127.0.0.1:8765` now includes four columns for input,
+your NER answer, the OpenAI answer, and automatically detected differences.
+The original extractor page is available at `/extractor`.
+
+```powershell
+python -m pip install -e ".[comparison,dev]"
+# Set OPENAI_API_KEY in the server environment to enable comparisons.
+python -m sensitive_extractor --serve --open-browser
+```
+
+On Windows, double-click `START-NER-LAB.cmd` to start the website. The launcher
+prompts for an OpenAI key if `OPENAI_API_KEY` is absent. The key is used for that
+process and is not saved. Press Enter to start with local NER only. Keep the
+launcher window open while using the site. The browser opens after the model
+has finished loading. A connection-refused error means the local server is
+not running yet.
+
+Select **Run NER only** to test and save locally. To compare both models, enable
+the checkbox that sends the input to OpenAI, then select **Compare both models**.
+`OPENAI_MODEL` selects the API model and defaults to `gpt-4.1-mini`. OpenAI uses
+the same label vocabulary and configured sensitive phrases. The server validates
+returned substrings and maps repeated occurrences to exact source offsets.
+The comparison implementation follows the
+[OpenAI structured output guide](https://developers.openai.com/api/docs/guides/structured-outputs).
+If a returned substring or occurrence cannot be aligned, its original text is
+retained with an alignment warning and counted as a difference. Other entities
+continue to compare, and the full result is saved for review.
+
+SQLite is created automatically at `data/comparisons.sqlite3`. Each saved run
+includes the input, both entity sets, differences, model, NER mode, prompt version,
+timing, usage, and provider failure status. History shows the latest 50 runs.
+A request UUID prevents repeating an API call when the same request is retried.
+A run left `running` after a server interruption remains visible for review.
+Submit a new run to try that input again.
+
+To use MySQL instead, create a database with the `utf8mb4` character set and set
+its connection URL before starting the server. URL-encode special characters
+in the username or password.
+
+```powershell
+$env:DATABASE_URL = 'mysql://USER:PASSWORD@127.0.0.1:3306/ner_lab'
+python -m sensitive_extractor --serve --open-browser
+```
+
+For an explicit SQLite location, set `DATABASE_URL` to
+`sqlite:///C:/path/to/comparisons.sqlite3`. Environment variables configure the
+server. `.env` files are ignored by Git and are not loaded automatically.
+
+### SQL Server and SSMS
+
+For your local `SQLEXPRESS` instance, the SQL Server database is `NERLab`.
+In SSMS, inspect `NERLab → Tables → dbo.comparison_runs` for stored records,
+or query `dbo.comparison_results` for columns containing the input, NER answer,
+OpenAI answer, differences, and model.
+
+On Windows, double-click `START-NER-LAB-SQLSERVER.cmd` to run the website with
+SQL Server storage. Stop any running copy of NER Lab first. The launcher copies
+missing SQLite runs before starting the website, preserving their IDs and times.
+It uses Windows authentication and prompts for the OpenAI key as needed.
+Keep its window open while using the site.
+
+The project environment can be prepared with these commands.
+
+```powershell
+python -m venv --system-site-packages .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[sqlserver]"
+```
+
+For manual configuration, set `DATABASE_URL=mssql://`. Set
+`SQLSERVER_CONNECTION_STRING` to override the default ODBC Driver 18 connection
+to `.\SQLEXPRESS`, database `NERLab`, with Windows authentication. The database
+must exist. The app creates its table and results view when it connects.
+The default certificate trust setting is for this local development instance.
+
+```sql
+USE NERLab;
+SELECT input_text, ner_answer, openai_answer, differences, difference_count
+FROM dbo.comparison_results
+ORDER BY created_at DESC;
+```
+
+Differences distinguish NER-only entities, OpenAI-only entities, label mismatches,
+boundary mismatches, and combined label/boundary mismatches. Exact offsets and
+labels count as matches, with `ORG`/`ORGANIZATION` and `MONEY`/`FINANCIAL_AMOUNT`
+aliases. Agreement is the percentage of paired or unmatched rows that match.
+It is undefined when both answers are empty. Human annotations are needed to
+measure accuracy. OpenAI output is an independent model answer.
+
+The extraction API at `/api/extract` continues to serve local extraction.
+Comparison endpoints are `GET /api/config`, `POST /api/compare`,
+`GET /api/runs`, and `GET /api/runs/<uuid>`. A comparison body contains `text`,
+`request_id` (a UUID), and `use_openai` (boolean). The input limit is 10,000
+characters. Keep this development server on its default localhost address.
+
 Տեքստից պոտենցիալ **կոնֆիդենցիալ ինֆորմացիա** պարունակող բառերի և
 արտահայտությունների արդյունահանում՝ ամբողջովին տեղական (on-prem), առանց
 ամպային ծառայությունների։
@@ -316,14 +469,27 @@ python -m sensitive_extractor --file doc.txt --phrases my_phrases.json
 ## Թեստեր և որակ
 
 ```powershell
-python -m pytest -q          # 21 թեստ
-python -m ruff check .       # lint
+python -m pip install pytest ruff
+python scripts/check.py
 ```
 
-Թեստերի մեծ մասը չի պահանջում stanza մոդել. NER/POS-ը ստուգվում է կեղծ
-pipeline-ով, այնպես որ թեստերը աշխատում են արագ և offline։ CI-ն
-(`.github/workflows/ci.yml`) ruff + pytest է աշխատեցնում Ubuntu/Windows-ի և
-Python 3.10/3.12/3.13-ի վրա՝ առանց մոդելների ներբեռնման։
+Հրամանը գործարկում է Ruff-ը և pytest-ը։ Սովորական թեստերը մոդելների
+ներբեռնում չեն պահանջում։ GitHub Actions-ը նույն ստուգումները գործարկում է
+յուրաքանչյուր push-ի և pull request-ի ժամանակ՝ Ubuntu/Windows-ի և Python
+3.10/3.12/3.13-ի վրա։
+
+Հայերենի իրական Stanza մոդելով CLI-ն ստուգելու համար մեկ անգամ տեղադրեք
+կախվածությունները և ներբեռնեք մոդելները։
+
+```powershell
+python -m pip install -e '.[dev]'
+python -m sensitive_extractor --download
+python scripts/check.py --with-model
+```
+
+Եթե մոդելներն արդեն տեղադրված են, բավական է վերջին հրամանը։ GitHub-ում
+այս ստուգումը գործարկելու համար **Actions → CI → Run workflow** բաժնում
+միացրեք `with_model` տարբերակը։
 
 ---
 

@@ -15,9 +15,15 @@ sensitive-extractor = "sensitive_extractor.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=7", "ruff>=0.5"]
+comparison = ["openai>=1.68", "pymysql>=1.1"]
+sqlserver = ["pyodbc>=5"]
+benchmark = ["openai>=1.68", "matplotlib>=3.8"]
 
 [tool.setuptools]
 packages = ["sensitive_extractor"]
+
+[tool.setuptools.package-data]
+sensitive_extractor = ["comparison.html", "benchmark.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
